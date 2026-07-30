@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Attendance Dashboard</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f0f2f5; color: #1a1a2e; min-height: 100vh; }
+
+        /* NAV */
+        .nav { background: #1a1a2e; color: white; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; height: 56px; position: sticky; top: 0; z-index: 100; }
+        .nav-left { display: flex; align-items: center; gap: 16px; }
+        .nav-logo { font-size: 18px; font-weight: 700; letter-spacing: -0.5px; color: white; }
+        .nav-logo span { color: #4ade80; }
+        .nav-date { font-size: 13px; color: #8892b0; }
+        .nav-right { display: flex; gap: 10px; align-items: center; }
+        .nav-btn { padding: 8px 16px; border-radius: 6px; font-size: 13px; font-weight: 500; cursor: pointer; border: none; transition: all 0.15s; }
+        .nav-btn-outline { background: transparent; color: white; border: 1px solid rgba(255,255,255,0.2); }
+        .nav-btn-outline:hover { background: rgba(255,255,255,0.1); }
+        .nav-btn-primary { background: #4ade80; color: #1a1a2e; font-weight: 600; }
+        .nav-btn-primary:hover { background: #22c55e; }
+        .nav-btn-danger { background: transparent; color: #f87171; border: 1px solid rgba(248,113,113,0.3); }
+        .nav-btn-danger:hover { background: rgba(248,113,113,0.1); }
+
+        /* OVERLAYS */
+        .upload-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 200; display: none; align-items: center; justify-content: center; }
+        .upload-overlay.visible { display: flex; }
+        .upload-modal { background: white; border-radius: 16px; padding: 32px; width: 480px; max-width: 90vw; }
+        .upload-modal h2 { font-size: 18px; font-weight: 600; margin-bottom: 4px; }
+        .upload-modal p { font-size: 13px; color: #666; margin-bottom: 24px; }
+        .upload-zone { border: 2px dashed #ddd; border-radius: 10px; padding: 24px; text-align: center; margin-bottom: 12px; cursor: pointer; transition: all 0.2s; position: relative; }
+        .upload-zone:hover { border-color: #4ade80; background: #f0fff4; }
+        .upload-zone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+        .upload-zone .icon { font-size: 28px; margin-bottom: 6px; }
+        .upload-zone .title { font-weight: 600; font-size: 14px; }
+        .upload-zone .sub { font-size: 12px; color: #999; margin-top: 2px; }
+        .upload-zone .chosen { font-size: 12px; color: #22c55e; font-weight: 500; margin-top: 6px; }
+        .modal-actions { display: flex; gap: 10px; margin-top: 20px; }
+
+        /* REPORT TYPE MODAL */
+        .report-modal { background: white; border-radius: 16px; padding: 32px; width: 580px; max-width: 90vw; text-align: center; }
+        .report-modal h2 { font-size: 18px; font-weight: 600; margin-bottom: 8px; }
+        .report-modal p { font-size: 13px; color: #666; margin-bottom: 24px; }
+        .report-options { display: flex; gap: 12px; margin-bottom: 16px; }
+        .report-option { flex: 1; border: 2px solid #eee; border-radius: 12px; padding: 20px 12px; cursor: pointer; transition: all 0.2s; }
+        .report-option:hover { border-color: #4ade80; background: #f0fff4; }
+        .report-option .r-icon { font-size: 32px; margin-bottom: 8px; }
+        .report-option .r-title { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+        .report-option .r-sub { font-size: 12px; color: #888; }
+
+        /* BUTTONS */
+        .btn { padding: 10px 20px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; border: none; transition: all 0.15s; }
+        .btn-primary { background: #1a1a2e; color: white; }
+        .btn-primary:hover { background: #2d2d4e; }
+        .btn-secondary { background: #f0f2f5; color: #666; }
+        .btn-secondary:hover { background: #e4e6ea; }
+        .btn-green { background: #4ade80; color: #1a1a2e; }
+        .btn-green:hover { background: #22c55e; }
+        .btn-sm { padding: 6px 14px; font-size: 12px; border-radius: 6px; }
+
+        /* MAIN */
+        .main { padding: 24px; max-width: 1500px; margin: 0 auto; }
+
+        /* EMPTY STATE */
+        .empty-state { text-align: center; padding: 80px 24px; }
+        .empty-state .icon { font-size: 56px; margin-bottom: 16px; }
+        .empty-state h2 { font-size: 22px; font-weight: 600; margin-bottom: 8px; }
+        .empty-state p { color: #666; font-size: 14px; margin-bottom: 24px; }
+
+        /* DASHBOARD */
+        .dashboard { display: none; }
+        .dashboard.visible { display: block; }
+
+        /* TOP BAR */
+        .top-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; flex-wrap: wrap; gap: 12px; }
+        .top-bar-left h2 { font-size: 22px; font-weight: 700; }
+        .top-bar-left p { font-size: 13px; color: #666; margin-top: 2px; }
+        .top-bar-right { display: flex; gap: 10px; }
+
+        /* SUMMARY CARDS */
+        .summary-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 24px; }
+        .summary-card { background: white; border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+        .summary-card .card-title { font-size: 13px; font-weight: 600; color: #444; margin-bottom: 16px; display: flex; align-items: center; gap: 6px; }
+        .summary-card .metrics { display: flex; gap: 24px; flex-wrap: wrap; }
+        .metric .value { font-size: 28px; font-weight: 700; line-height: 1; }
+        .metric .label { font-size: 11px; color: #888; margin-top: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .green { color: #22c55e; }
+        .amber { color: #f59e0b; }
+        .red { color: #ef4444; }
+        .purple { color: #8b5cf6; }
+        .orange { color: #f97316; }
+
+        /* FILTERS */
+        .filters { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
+        .search-box { padding: 8px 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 13px; width: 200px; outline: none; }
+        .search-box:focus { border-color: #1a1a2e; }
+        select { padding: 8px 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 13px; background: white; outline: none; cursor: pointer; }
+        select:focus { border-color: #1a1a2e; }
+        .filter-actions { margin-left: auto; display: flex; gap: 8px; }
+
+        /* TABLE */
+        .table-card { background: white; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); overflow: hidden; }
+        .table-wrapper { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        thead { background: #f8f9ff; }
+        th { padding: 12px 16px; text-align: left; font-weight: 600; color: #555; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid #eee; white-space: nowrap; }
+        td { padding: 12px 16px; border-bottom: 1px solid #f5f5f5; color: #333; vertical-align: middle; }
+        tr:last-child td { border-bottom: none; }
+        tr:hover td { background: #fafbff; }
+        .emp-name { font-weight: 500; }
+        .emp-id { font-size: 11px; color: #999; margin-top: 2px; }
+        .time-in { color: #22c55e; font-weight: 500; }
+        .time-late { color: #f59e0b; font-weight: 500; }
+        .time-out { color: #666; }
+        .time-absent { color: #ccc; }
+
+        /* BADGES */
+        .badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+        .badge-PRESENT { background: #dcfce7; color: #166534; }
+        .badge-LATE { background: #fef3c7; color: #92400e; }
+        .badge-ABSENT { background: #fee2e2; color: #991b1b; }
+        .badge-NOT-IN-OFFICE { background: #ede9fe; color: #4c1d95; }
+        .badge-ANOMALY { background: #ffedd5; color: #9a3412; }
+
+        /* TOAST */
+        .toast { position: fixed; bottom: 24px; right: 24px; background: #1a1a2e; color: white; padding: 12px 20px; border-radius: 8px; font-size: 13px; font-weight: 500; z-index: 300; display: none; animation: slideUp 0.2s ease; }
+        .toast.success { background: #166534; }
+        .toast.error { background: #991b1b; }
+        @keyframes slideUp { from { transform: translateY(10px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+        /* LOADING */
+        .loading { display: none; text-align: center; padding: 40px; }
+        .spinner { width: 36px; height: 36px; border: 3px solid #eee; border-top-color: #1a1a2e; border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 12px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        @media (max-width: 768px) {
+            .summary-row { grid-template-columns: 1fr; }
+            .nav-right { gap: 6px; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="nav">
+    <div class="nav-left">
+        <div class="nav-logo">Attend<span>.</span></div>
+        <div class="nav-date" id="nav-date">—</div>
+    </div>
+    <div class="nav-right">
+        <button class="nav-btn nav-btn-outline" onclick="openUpload('keka')">📋 Upload Keka</button>
+        <button class="nav-btn nav-btn-outline" onclick="openUpload('facerec')">🚪 Upload Face Rec</button>
+        <button class="nav-btn nav-btn-primary" onclick="processFiles()" id="process-btn" disabled>Process →</button>
+        <a href="/logout" class="nav-btn nav-btn-danger">Sign out</a>
+    </div>
+</nav>
+
+<!-- UPLOAD OVERLAY -->
+<div class="upload-overlay" id="upload-overlay" onclick="closeUpload(event)">
+    <div class="upload-modal">
+        <h2 id="modal-title">Upload Files</h2>
+        <p id="modal-sub">Select the attendance export files to upload</p>
+
+        <div class="upload-zone" id="keka-zone">
+            <input type="file" accept=".xlsx,.xls,.csv" id="keka-input" onchange="fileChosen('keka', this)">
+            <div class="icon">📋</div>
+            <div class="title">Keka Attendance Export</div>
+            <div class="sub">Excel file exported from Keka (.xlsx)</div>
+            <div class="chosen" id="keka-chosen"></div>
+        </div>
+
+        <div class="upload-zone" id="facerec-zone">
+            <input type="file" accept=".xlsx,.xls,.csv" id="facerec-input" onchange="fileChosen('facerec', this)">
+            <div class="icon">🚪</div>
+            <div class="title">Biometric / Face Recognition Export</div>
+            <div class="sub">Excel file from the door scan system (.xlsx)</div>
+            <div class="chosen" id="facerec-chosen"></div>
+        </div>
+
+        <div class="modal-actions">
+            <button class="btn btn-secondary" onclick="closeUpload()">Cancel</button>
+            <button class="btn btn-primary" onclick="closeUpload()">Done</button>
+        </div>
+    </div>
+</div>
+
+<!-- MORNING/EVENING REPORT TYPE MODAL -->
+<div class="upload-overlay" id="report-type-overlay" onclick="closeReportModal(event)">
+    <div class="report-modal">
+        <h2>Select Report Type</h2>
+        <p>Choose which report to send to the GICC team.</p>
+        <div class="report-options">
+    <div class="report-option" onclick="confirmSend('morning')">
+        <div class="r-icon">🌅</div>
+        <div class="r-title">Morning Report</div>
+        <div class="r-sub">Manager emails with login details</div>
+    </div>
+    <div class="report-option" onclick="confirmSend('evening')">
+        <div class="r-icon">🌆</div>
+        <div class="r-title">Evening Report</div>
+        <div class="r-sub">Manager emails with full day summary</div>
+    </div>
+    <div class="report-option" onclick="confirmSend('gicc')">
+        <div class="r-icon">📊</div>
+        <div class="r-title">GICC Summary</div>
+        <div class="r-sub">Department count table, no attachment</div>
+    </div>
+</div>
+        <button class="btn btn-secondary" style="width:100%" onclick="closeReportModal()">Cancel</button>
+    </div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+    <!-- EMPTY STATE -->
+    <div class="empty-state" id="empty-state">
+        <div class="icon">📊</div>
+        <h2>No attendance data loaded</h2>
+        <p>Upload the Keka export and biometric export to get started.</p>
+        <button class="btn btn-primary" onclick="openUpload('both')">Upload Files</button>
+    </div>
+
+    <!-- LOADING -->
+    <div class="loading" id="loading">
+        <div class="spinner"></div>
+        <p style="color:#666; font-size:14px">Processing attendance data...</p>
+    </div>
+
+    <!-- DASHBOARD -->
+    <div class="dashboard" id="dashboard">
+
+        <!-- TOP BAR -->
+        <div class="top-bar">
+            <div class="top-bar-left">
+                <h2>Attendance Dashboard</h2>
+                <p id="dashboard-date">—</p>
+            </div>
+            <div class="top-bar-right">
+                <a href="/download" class="btn btn-secondary btn-sm">⬇ Download Report</a>
+                <button class="btn btn-green btn-sm" onclick="sendAllEmails()">📧 Send Report</button>
+            </div>
+        </div>
+
+        <!-- SUMMARY CARDS -->
+        <div class="summary-row">
+            <div class="summary-card">
+                <div class="card-title">✅ Present Summary</div>
+                <div class="metrics">
+                    <div class="metric">
+                        <div class="value green" id="count-present">0</div>
+                        <div class="label">On time</div>
+                    </div>
+                    <div class="metric">
+                        <div class="value amber" id="count-late">0</div>
+                        <div class="label">Late clock-in</div>
+                    </div>
+                </div>
+            </div>
+            <div class="summary-card">
+                <div class="card-title">❌ Not Present Summary</div>
+                <div class="metrics">
+                    <div class="metric">
+                        <div class="value red" id="count-absent">0</div>
+                        <div class="label">Absent</div>
+                    </div>
+                    <div class="metric">
+                        <div class="value purple" id="count-nio">0</div>
+                        <div class="label">No clock-in</div>
+                    </div>
+                </div>
+            </div>
+            <div class="summary-card">
+                <div class="card-title">⚠️ Anomaly Summary</div>
+                <div class="metrics">
+                    <div class="metric">
+                        <div class="value orange" id="count-anomaly">0</div>
+                        <div class="label">Anomaly</div>
+                    </div>
+                    <div class="metric">
+                        <div class="value" id="count-total" style="color:#1a1a2e">0</div>
+                        <div class="label">Total</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- FILTERS -->
+        <div class="filters">
+            <input type="text" class="search-box" placeholder="🔍 Search employee..." oninput="filterTable()">
+            <select id="filter-dept" onchange="filterTable()">
+                <option value="">All Departments</option>
+            </select>
+            <select id="filter-manager" onchange="filterTable()">
+                <option value="">All Managers</option>
+            </select>
+            <select id="filter-status" onchange="filterTable()">
+                <option value="">All Statuses</option>
+                <option value="PRESENT">Present</option>
+                <option value="LATE">Late</option>
+                <option value="ABSENT">Absent</option>
+                <option value="NOT IN OFFICE">Not In Office</option>
+                <option value="ANOMALY">Anomaly</option>
+            </select>
+        </div>
+
+        <!-- TABLE -->
+        <div class="table-card">
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Employee</th>
+                            <th>Department</th>
+                            <th>Manager</th>
+                            <th>Shift</th>
+                            <th>Keka Login</th>
+                            <th>Keka Logout</th>
+                            <th>Face First Scan</th>
+                            <th>Face Last Scan</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="emp-table-body"></tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+    let allEmployees = [];
+    let kekaFile = null;
+    let facerecFile = null;
+
+    const today = new Date();
+    document.getElementById("nav-date").textContent = today.toLocaleDateString("en-IN", {
+        weekday: "long", year: "numeric", month: "long", day: "numeric"
+    });
+
+    function openUpload(type) {
+        document.getElementById("upload-overlay").classList.add("visible");
+        document.getElementById("keka-zone").style.display = type === "facerec" ? "none" : "block";
+        document.getElementById("facerec-zone").style.display = type === "keka" ? "none" : "block";
+        document.getElementById("modal-title").textContent =
+            type === "keka" ? "Upload Keka Export" :
+            type === "facerec" ? "Upload Face Rec Export" : "Upload Files";
+    }
+
+    function closeUpload(e) {
+        if (e && e.target !== document.getElementById("upload-overlay")) return;
+        document.getElementById("upload-overlay").classList.remove("visible");
+        checkReadyToProcess();
+    }
+
+    function fileChosen(type, input) {
+        if (type === "keka") kekaFile = input.files[0];
+        else facerecFile = input.files[0];
+        const el = document.getElementById(type + "-chosen");
+        if (input.files[0]) el.textContent = "✓ " + input.files[0].name;
+        checkReadyToProcess();
+    }
+
+    function checkReadyToProcess() {
+        document.getElementById("process-btn").disabled = !(kekaFile && facerecFile);
+    }
+
+    async function processFiles() {
+        if (!kekaFile || !facerecFile) return;
+
+        document.getElementById("empty-state").style.display = "none";
+        document.getElementById("loading").style.display = "block";
+        document.getElementById("dashboard").classList.remove("visible");
+
+        const formData = new FormData();
+        formData.append("keka_file", kekaFile);
+        formData.append("facerec_file", facerecFile);
+
+        try {
+            const res = await fetch("/upload", { method: "POST", body: formData });
+            const data = await res.json();
+
+            if (data.error) {
+                showToast("❌ " + data.error, "error");
+                document.getElementById("loading").style.display = "none";
+                document.getElementById("empty-state").style.display = "block";
+                return;
+            }
+
+            renderDashboard(data);
+        } catch (e) {
+            showToast("❌ Processing failed", "error");
+            document.getElementById("loading").style.display = "none";
+            document.getElementById("empty-state").style.display = "block";
+        }
+    }
+
+    function renderDashboard(data) {
+        document.getElementById("loading").style.display = "none";
+        document.getElementById("dashboard").classList.add("visible");
+        document.getElementById("dashboard-date").textContent = "Attendance for " + data.date;
+
+        const sc = data.status_counts;
+        document.getElementById("count-present").textContent = sc["PRESENT"] || 0;
+        document.getElementById("count-late").textContent = sc["LATE"] || 0;
+        document.getElementById("count-absent").textContent = sc["ABSENT"] || 0;
+        document.getElementById("count-nio").textContent = sc["NOT IN OFFICE"] || 0;
+        document.getElementById("count-anomaly").textContent = sc["ANOMALY"] || 0;
+        document.getElementById("count-total").textContent = data.total;
+
+        const deptSelect = document.getElementById("filter-dept");
+        const mgrSelect = document.getElementById("filter-manager");
+        deptSelect.innerHTML = '<option value="">All Departments</option>';
+        mgrSelect.innerHTML = '<option value="">All Managers</option>';
+        data.departments.forEach(d => deptSelect.innerHTML += `<option value="${d}">${d}</option>`);
+        data.managers.forEach(m => mgrSelect.innerHTML += `<option value="${m}">${m}</option>`);
+
+        allEmployees = data.employees;
+        renderTable(allEmployees);
+    }
+
+    function renderTable(employees) {
+        const tbody = document.getElementById("emp-table-body");
+        if (employees.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; color:#999; padding:40px">No employees match the current filter</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = employees.map(emp => {
+            const statusClass = emp.status.replace(/ /g, "-");
+            const isLate = emp.status === "LATE";
+
+            const kekaLogin = emp.login_time !== "—"
+                ? `<span class="${isLate ? 'time-late' : 'time-in'}">${emp.login_time}</span>`
+                : `<span class="time-absent">—</span>`;
+
+            const faceFirst = emp.first_scan !== "—"
+                ? `<span class="${isLate ? 'time-late' : 'time-in'}">${emp.first_scan}</span>`
+                : `<span class="time-absent">—</span>`;
+
+            const faceLast = emp.last_scan !== "—"
+                ? `<span class="time-out">${emp.last_scan}</span>`
+                : `<span class="time-absent">—</span>`;
+
+            return `<tr>
+             <td>
+        <div class="emp-name">${emp.name}</div>
+        <div class="emp-id">${emp.employee_id}</div>
+    </td>
+    <td>${emp.department}</td>
+    <td>${emp.manager}</td>
+    <td>${emp.shift}</td>
+    <td><span class="${emp.login_time !== '—' ? (isLate ? 'time-late' : 'time-in') : 'time-absent'}">${emp.login_time}</span></td>
+    <td><span class="time-out">${emp.logout_time !== '—' ? emp.logout_time : '—'}</span></td>
+    <td><span class="${emp.first_scan !== '—' ? (isLate ? 'time-late' : 'time-in') : 'time-absent'}">${emp.first_scan}</span></td>
+    <td><span class="time-out">${emp.last_scan !== '—' ? emp.last_scan : '—'}</span></td>
+    <td><span class="badge badge-${statusClass}">${emp.status}</span></td>
+</tr>`;
+        }).join("");
+    }
+
+    function filterTable() {
+        const search = document.querySelector(".search-box").value.toLowerCase();
+        const dept = document.getElementById("filter-dept").value;
+        const manager = document.getElementById("filter-manager").value;
+        const status = document.getElementById("filter-status").value;
+
+        const filtered = allEmployees.filter(emp => {
+            const matchSearch = !search || emp.name.toLowerCase().includes(search) || String(emp.employee_id).includes(search);
+            const matchDept = !dept || emp.department === dept;
+            const matchMgr = !manager || emp.manager === manager;
+            const matchStatus = !status || emp.status === status;
+            return matchSearch && matchDept && matchMgr && matchStatus;
+        });
+
+        renderTable(filtered);
+    }
+    function sendAllEmails() {
+    document.getElementById("report-type-overlay").classList.add("visible");
+}
+
+function closeReportModal(e) {
+    if (e && e.target !== document.getElementById("report-type-overlay")) return;
+    document.getElementById("report-type-overlay").classList.remove("visible");
+}
+
+async function confirmSend(reportType) {
+    document.getElementById("report-type-overlay").classList.remove("visible");
+    showToast(`Sending ${reportType} report...`);
+    try {
+        const res = await fetch("/send_emails", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ report_type: reportType })
+        });
+        const data = await res.json();
+        if (data.success) showToast(`✅ ${reportType.charAt(0).toUpperCase() + reportType.slice(1)} report sent!`, "success");
+        else showToast("❌ " + data.error, "error");
+    } catch (e) {
+        showToast("❌ Failed to send", "error");
+    }
+}
+
+    function showToast(msg, type = "") {
+        const toast = document.getElementById("toast");
+        toast.textContent = msg;
+        toast.className = "toast " + type;
+        toast.style.display = "block";
+        setTimeout(() => toast.style.display = "none", 3500);
+    }
+</script>
+<div class="upload-overlay" id="report-type-overlay" onclick="closeReportModal(event)">
+    <div class="upload-modal" style="max-width:400px; text-align:center;">
+        <h2 style="margin-bottom:8px">Select Report Type</h2>
+        <p>Choose which report to send to the GICC team and managers.</p>
+        <div style="display:flex; gap:12px; margin:20px 0;">
+            <div onclick="confirmSend('morning')" style="flex:1; border:2px solid #eee; border-radius:12px; padding:20px; cursor:pointer;" onmouseover="this.style.borderColor='#4ade80'" onmouseout="this.style.borderColor='#eee'">
+                <div style="font-size:32px; margin-bottom:8px">🌅</div>
+                <div style="font-weight:600; font-size:14px; margin-bottom:4px">Morning Report</div>
+                <div style="font-size:12px; color:#888">Login details and arrivals</div>
+            </div>
+            <div onclick="confirmSend('evening')" style="flex:1; border:2px solid #eee; border-radius:12px; padding:20px; cursor:pointer;" onmouseover="this.style.borderColor='#4ade80'" onmouseout="this.style.borderColor='#eee'">
+                <div style="font-size:32px; margin-bottom:8px">🌆</div>
+                <div style="font-weight:600; font-size:14px; margin-bottom:4px">Evening Report</div>
+                <div style="font-size:12px; color:#888">Full day summary</div>
+            </div>
+        </div>
+        <button class="btn btn-secondary" style="width:100%" onclick="document.getElementById('report-type-overlay').classList.remove('visible')">Cancel</button>
+    </div>
+</div>
+</body>
+</html>

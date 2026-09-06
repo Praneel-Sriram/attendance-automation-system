@@ -1,7 +1,6 @@
 # Attendance Automation System
-### Nirmaan Organisation — HR Automation Project
 
-A Python-based automation tool that processes daily employee attendance data from Keka and a biometric door-scan system, generates Excel reports, and emails them to managers and the GICC team automatically. Also includes a web dashboard for manual file uploads.
+A Python-based automation tool that processes daily employee attendance data from Keka and a biometric door-scan system, generates Excel reports, and emails them to managers and the team automatically. Also includes a web dashboard for manual file uploads.
 
 ---
 
@@ -16,7 +15,7 @@ A Python-based automation tool that processes daily employee attendance data fro
   - **ANOMALY** — door scan exists but no Keka login
 - Generates a formatted Excel report for each manager's team
 - Sends each manager their team's Excel report via email
-- Sends the GICC team a department-wise attendance summary table (no attachment)
+- Sends the team a department-wise attendance summary table (no attachment)
 - Supports Morning and Evening report modes
 - Provides a web dashboard for HR to upload files and trigger reports manually
 
@@ -116,8 +115,8 @@ HR_CREDENTIALS = {
 Replace `TEST_RECIPIENTS` and `GICC_RECIPIENTS` with real email addresses:
 
 ```python
-TEST_RECIPIENTS = ["manager@nirmaan.org"]
-GICC_RECIPIENTS = ["gicc@nirmaan.org"]
+TEST_RECIPIENTS = ["manager@email.com"]
+GICC_RECIPIENTS = ["gicc@email.com"]
 ```
 
 ### 7. Confirm shift timings in `shift_config.py`
